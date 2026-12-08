@@ -1,0 +1,1 @@
+private synthetic method foo$H$$avalanche(Int)Int in class foo.H does not have a correspondent in new version

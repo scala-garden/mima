@@ -1,0 +1,1 @@
+method this(scala.Function1)Unit in class foo.Ord##anon#1 does not have a correspondent in new version

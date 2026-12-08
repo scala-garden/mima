@@ -32,7 +32,8 @@ and MiMa does not report them:
 - A class gets a public copy of each `private[foo]` method of its traits. MiMa ignores
   these.
 - MiMa ignores methods with a `$` in their name, except extension methods, default
-  argument getters and `$init$`. Scala code cannot see them.
+  argument getters and `$init$`. Scala code cannot see them. Code inlined from your
+  library can, though; see [Internal definitions](#internal-definitions).
 - Generic signatures, which javac uses, are only compared on request. See
   [IncompatibleSignatureProblem](#incompatiblesignatureproblem).
 
@@ -134,6 +135,13 @@ Options:
     Include generic signature problems, which may not directly cause bincompat
     problems and are hidden by default. Has no effect if using --forward-only.
 
+  -i, --include-internal:
+    Also check what only bytecode can link to: definitions Scala keeps private,
+    local and anonymous classes, and members with compiler-generated `$` names,
+    such as inline accessors, expanded private names and lambda bodies. Code that
+    inlined from the library calls them, so this is for libraries that must stay
+    linkable from it.
+
   -j, --bytecode-names:
     Show bytecode names of fields and methods, rather than human-readable names
 
@@ -211,6 +219,38 @@ The check is off by default because the mapping is imperfect:
   value classes are written, see [#423](https://github.com/scala-garden/mima/issues/423).
 
 For Scala 3, [TASTy-MiMa](#see-also-tasty-mima) compares the Scala types themselves.
+
+### Internal definitions
+
+By default MiMa checks what Scala source can call. Code that was *inlined* from your library
+goes further: it calls whatever the inlined body called, which can be a definition no source
+outside the library can name, as long as it is public in bytecode:
+
+- **Scala 3 inline accessors.** An `inline def` that uses a private member makes the compiler
+  emit a public accessor, `C$$inline$member` or `inline$member`. Every client that inlined the
+  method calls it, so removing or changing it breaks them with a `NoSuchMethodError`, no
+  optimizer flags needed.
+- **Scala 2 clients built with `-opt-inline-from`.** They call expanded private names
+  (`p$C$$member`, for fields too), lambda bodies (`$anonfun$m$1`), private and `private[p]`
+  members and classes, anonymous classes (`C$$anon$1.<init>`), outer accessors and specialized
+  variants (`m$mcI$sp`).
+
+```scala
+ThisBuild / mimaReportInternalProblems := true
+```
+
+or `-i` on the command line makes MiMa check all of them too: every class and member that is
+public in bytecode, whatever Scala says, leaving out only bridges, static forwarders and the
+fields of nested objects. The problems name a compiler-generated member as `synthetic`, and a
+filter names it the way the problem prints it:
+
+```scala
+ProblemFilters.exclude[DirectMissingMethodProblem]("foo.C.foo$C$$inline$priv")
+```
+
+The check is off by default because these definitions change with every refactoring and every
+compiler version, and most of those changes break nobody. Turn it on for a library that must
+stay linkable from inlined code, such as a standard library.
 
 ### Qualified private definitions
 

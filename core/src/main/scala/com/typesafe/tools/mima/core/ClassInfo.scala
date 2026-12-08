@@ -167,8 +167,11 @@ private[mima] sealed abstract class ClassInfo(val owner: PackageInfo) extends In
 
   private[mima] lazy val isExternallyAccessible: Boolean = isDirectlyAccessible && (outer == NoClass || outer.isExternallyAccessible)
 
-  /** Whether mima checks this class: a client outside the scope can name it, or holds
-   *  one all the same because a public method returns it. */
+  /** Bytecode outside the package can link to it, whatever Scala says: with `reportInternal`
+   *  mima checks a private, local or anonymous class too, since a Scala 2 client that inlined
+   *  code from the library calls it directly, `new Ordering$$anon$1(f)` for an inlined `Ordering.by`. */
+  private[mima] def isLinkable: Boolean = isBytecodePublic && !isBytecodeSynthetic
+
   /** The way out a client takes to reach this class, for one no client can name: each step of the
    *  chain from here to a definition a client can name, steps sharing a relation folded into one,
    *  e.g. "as a parent of class foo.B, class foo.A, through foo.Lib.go".
@@ -191,8 +194,12 @@ private[mima] sealed abstract class ClassInfo(val owner: PackageInfo) extends In
     }
   }
 
+  /** Whether mima checks this class: a client outside the scope can name it, or holds
+   *  one all the same because a public method returns it; with `reportInternal`, whether
+   *  bytecode can link to it. */
   private[mima] def isChecked: Boolean =
-    isExternallyAccessible || owner.root.escapedClasses(this) || (isDirectlyAccessible && outer != NoClass && outer.isChecked)
+    if (owner.root.reportInternal) isLinkable
+    else isExternallyAccessible || owner.root.escapedClasses(this) || (isDirectlyAccessible && outer != NoClass && outer.isChecked)
 
   lazy val outer: ClassInfo = {
     val idx = bytecodeName.stripSuffix("$").lastIndexOf('$')

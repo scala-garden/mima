@@ -11,7 +11,8 @@ case class Main(
     oldBinOpt: Option[File] = None,
     newBinOpt: Option[File] = None,
     formatter: ProblemFormatter = ProblemFormatter(),
-    showSuggestions: Boolean = false
+    showSuggestions: Boolean = false,
+    reportInternal: Boolean = false
 ) {
 
   def run(): Int = {
@@ -25,7 +26,7 @@ case class Main(
       throw new IllegalArgumentException(s"oldfile does not exist: $oldBin")
     if (!newBin.exists())
       throw new IllegalArgumentException(s"newfile does not exist: $newBin")
-    val found    = new MiMaLib(classpath).collectProblems(oldBin, newBin, Nil)
+    val found    = new MiMaLib(classpath).collectProblems(oldBin, newBin, Nil, forwards = false, reportInternal)
     val problems = found.filter(formatter.shows)
     problems.flatMap(formatter.formatProblem).foreach(println)
     if (showSuggestions)
@@ -73,6 +74,13 @@ object Main {
       |  -g, --include-generics:
       |    Include generic signature problems, which may not directly cause bincompat
       |    problems and are hidden by default. Has no effect if using --forward-only.
+      |
+      |  -i, --include-internal:
+      |    Also check what only bytecode can link to: definitions Scala keeps private,
+      |    local and anonymous classes, and members with compiler-generated `$$` names,
+      |    such as inline accessors, expanded private names and lambda bodies. Code that
+      |    inlined from the library calls them, so this is for libraries that must stay
+      |    linkable from it.
       |
       |  -j, --bytecode-names:
       |    Show bytecode names of fields and methods, rather than human-readable names
@@ -130,6 +138,9 @@ object Main {
             current.formatter.copy(showDescriptions = true)
           )
         )
+
+      case ("-i" | "--include-internal") :: rest =>
+        parseArgs(rest, current.copy(reportInternal = true))
 
       case ("-g" | "--include-generics") :: rest =>
         parseArgs(

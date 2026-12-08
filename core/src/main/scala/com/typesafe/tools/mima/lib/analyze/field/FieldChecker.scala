@@ -8,7 +8,7 @@ private[analyze] object FieldChecker {
   }
 
   private def check1(oldfld: FieldInfo, newclazz: ClassInfo): Option[Problem] = {
-    if (oldfld.nonAccessible) None
+    if (oldfld.isSkipped) None
     else {
       val newflds = newclazz.lookupClassFields(oldfld)
       if (newflds.hasNext) {

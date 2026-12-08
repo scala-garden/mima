@@ -1,0 +1,1 @@
+method take(Int,scala.math.Ordering)Int in private[..] object foo.Impl does not have a correspondent in new version

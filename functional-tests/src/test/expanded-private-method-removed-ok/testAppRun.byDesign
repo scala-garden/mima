@@ -1,0 +1,2 @@
+On Scala 2 the app does break: it inlined finalizeHash, and calls foo$H$$avalanche, which v2 renamed.
+mima reports that only with reportInternal, see internal-expanded-private-method-removed-nok.

@@ -1,0 +1,2 @@
+synthetic method foo$C$$inline$priv()Int in class foo.C has a different result type in new version, where it is Long rather than Int
+synthetic method inline$avalanche(Int)Int in object foo.O's type is different in new version, where it is (Long)Long instead of (Int)Int

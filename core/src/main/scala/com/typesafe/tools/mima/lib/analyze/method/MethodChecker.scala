@@ -25,7 +25,7 @@ private[analyze] object MethodChecker {
   }
 
   private def checkExisting1(oldmeth: MethodInfo, newclazz: ClassInfo, excludeAnnots: List[AnnotInfo]): Option[Problem] = {
-    if (oldmeth.nonAccessible || excludeAnnots.exists(oldmeth.annotations.contains))
+    if (oldmeth.isSkipped || excludeAnnots.exists(oldmeth.annotations.contains))
       None
     else if (newclazz.isClass) {
       if (oldmeth.isBytecodeDeferred)
@@ -53,7 +53,7 @@ private[analyze] object MethodChecker {
       oldmeth.signature.matches(newmeth.signature, newmeth.bytecodeName == MemberInfo.ConstructorName)
 
   private def checkExisting1v1(oldmeth: MethodInfo, newmeth: MethodInfo) = {
-    // oldmeth is known accessible, per the nonAccessible guard in checkExisting1
+    // oldmeth is known to be checked, per the isSkipped guard in checkExisting1
     if (newmeth.isBytecodeLessVisibleThan(oldmeth))
       Some(InaccessibleMethodProblem(newmeth))
     else if (!oldmeth.isBytecodeFinal && newmeth.isBytecodeFinal && !oldmeth.owner.isBytecodeFinal)
@@ -65,8 +65,10 @@ private[analyze] object MethodChecker {
     else if (!oldmeth.isBytecodeStatic && newmeth.isBytecodeStatic)
       Some(VirtualStaticMemberProblem(oldmeth))
     // last, so that dropping it for a forward check cannot hide another problem about the method;
-    // the ref is oldmeth, the only one a filter on Problem.isExternallyAccessible keeps
-    else if (newmeth.isHiddenByScala)
+    // the ref is oldmeth, the only one a filter on Problem.isExternallyAccessible keeps.
+    // With reportInternal mima goes on checking it, so there is nothing to say. Ask oldmeth: it
+    // is from the compared artifact, newmeth can be a parent's, found on the whole classpath.
+    else if (newmeth.isHiddenByScala && !oldmeth.reportsInternal)
       Some(MethodNoLongerCheckedProblem(oldmeth, newmeth))
     else
       None

@@ -1,0 +1,1 @@
+private[..] method toBooleanImpl(java.lang.String)Boolean in object foo.Str does not have a correspondent in new version

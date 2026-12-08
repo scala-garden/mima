@@ -19,6 +19,7 @@ class MimaKeys {
   final val mimaFailOnProblem           = settingKey[Boolean]("if true, fail the build on binary incompatibility detection.")
   final val mimaFailOnNoPrevious        = settingKey[Boolean]("if true, fail the build if no previous artifacts are set.")
   final val mimaReportSignatureProblems = settingKey[Boolean]("if true, report `IncompatibleSignatureProblem`s.")
+  final val mimaReportInternalProblems  = settingKey[Boolean]("if true, also check what inlined code links to: Scala-private and `$`-named definitions, e.g. inline accessors.")
   @transient
   final val mimaBinaryApi               = taskKey[Seq[BinaryApiEntry]]("Definitions to keep checking though the source no longer makes them part of the API.")
 

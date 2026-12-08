@@ -1,0 +1,4 @@
+synthetic method foo$C$$inline$count()Int in class foo.C does not have a correspondent in new version
+synthetic method foo$C$$inline$count_=(Int)Unit in class foo.C does not have a correspondent in new version
+synthetic method foo$C$$inline$priv()Int in class foo.C does not have a correspondent in new version
+synthetic method inline$avalanche(Int)Int in object foo.O does not have a correspondent in new version

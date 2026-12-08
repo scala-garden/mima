@@ -14,10 +14,10 @@ final class MiMaLib(cp: Seq[File], log: Logging = ConsoleLogging, binaryApi: Bin
 
   private val classpath = ClassPath.of(cp.flatMap(ClassPath.fromJarOrDir(_)) :+ ClassPath.base)
 
-  private def createPackage(dirOrJar: File): PackageInfo = {
+  private def createPackage(dirOrJar: File, reportInternal: Boolean): PackageInfo = {
     ClassPath.fromJarOrDir(dirOrJar).fold(createEmptyPackage(dirOrJar)) { cp =>
       val defs = new Definitions(ClassPath.of(List(cp, classpath)))
-      val pkg = new DefinitionsTargetPackageInfo(defs.root, cp, binaryApi)
+      val pkg = new DefinitionsTargetPackageInfo(defs.root, cp, binaryApi, reportInternal)
       for (pkgName <- cp.packages(ClassPath.RootPackage)) {
         pkg.packages(pkgName) = new ConcretePackageInfo(pkg, cp, pkgName, defs)
       }
@@ -47,9 +47,21 @@ final class MiMaLib(cp: Seq[File], log: Logging = ConsoleLogging, binaryApi: Bin
   /** `forwards` says that `newJarOrDir` is the earlier release, as when checking forward
    *  compatibility. What mima will stop checking from the later version on is left out then:
    *  the earlier version has nothing to say about it. */
-  def collectProblems(oldJarOrDir: File, newJarOrDir: File, excludeAnnots: List[String], forwards: Boolean): List[Problem] = {
-    val oldPackage = createPackage(oldJarOrDir)
-    val newPackage = createPackage(newJarOrDir)
+  def collectProblems(oldJarOrDir: File, newJarOrDir: File, excludeAnnots: List[String], forwards: Boolean): List[Problem] =
+    collectProblems(oldJarOrDir, newJarOrDir, excludeAnnots, forwards, reportInternal = false)
+
+  /** `reportInternal` checks everything bytecode outside the library can link to, not only what
+   *  Scala source can call: definitions Scala keeps `private` or `private[p]`, local and anonymous
+   *  classes, and members with compiler-generated `$` names -- Scala 3 inline accessors, expanded
+   *  private names, lambda bodies, outer accessors, specialized variants. Clients link to them
+   *  when they inline code from the library: any Scala 3 client of an `inline` method that uses a
+   *  private member, and Scala 2 clients built with `-opt-inline-from`. Most changes to them break
+   *  nobody, so it is meant for libraries that must stay linkable from such code, like the
+   *  standard library. */
+  def collectProblems(oldJarOrDir: File, newJarOrDir: File, excludeAnnots: List[String], forwards: Boolean,
+      reportInternal: Boolean): List[Problem] = {
+    val oldPackage = createPackage(oldJarOrDir, reportInternal)
+    val newPackage = createPackage(newJarOrDir, reportInternal)
     log.debug(s"[old version in: ${oldPackage.definitions}]")
     log.debug(s"[new version in: ${newPackage.definitions}]")
     log.debug(s"classpath: ${classpath.asClassPathString}")

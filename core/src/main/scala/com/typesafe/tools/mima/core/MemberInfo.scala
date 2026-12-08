@@ -17,7 +17,21 @@ sealed abstract class MemberInfo(val owner: ClassInfo, val bytecodeName: String,
 
   final def signature: Signature = _signature
 
+  /** No client compiled from Scala source can call it: mima's default view of the API. */
   def nonAccessible: Boolean
+
+  /** No bytecode outside the class can link to it, whatever Scala says of it. Scala-private
+   *  definitions and compiler-generated `$` names are linkable when public in bytecode: a Scala 3
+   *  inline accessor (`C$$inline$m`) is called by every client that inlined the inline method,
+   *  and a Scala 2 client built with `-opt-inline-from` calls expanded private names
+   *  (`p$C$$m`), lambda bodies (`$anonfun$m$1`) and the like from the code it inlined. */
+  private[mima] def nonLinkable: Boolean
+
+  /** Whether mima skips it: under `reportInternal` what no bytecode can link to, else what no
+   *  Scala source can call. */
+  private[mima] final def isSkipped: Boolean = if (reportsInternal) nonLinkable else nonAccessible
+
+  private[mima] final def reportsInternal: Boolean = owner.owner.root.reportInternal
 
   final def fullName: String          = s"${owner.formattedFullName}.$decodedName"
   final def abstractPrefix            = if (isBytecodeDeferred) "abstract " else ""
@@ -42,8 +56,12 @@ private[mima] final class FieldInfo(owner: ClassInfo, bytecodeName: String, flag
   private[mima] def isNestedObjectField: Boolean = // descriptors are dotted, not slashed
     isBytecodeStatic && owner.isModuleClass && descriptor == s"L${owner.fullName}$bytecodeName$$;"
   def nonAccessible: Boolean = !isBytecodePublic || isBytecodeSynthetic || hasSyntheticName || isNestedObjectField
-  def fieldString: String    = s"${staticPrefix}field $decodedName in ${owner.classString}"
-  override def toString      = s"field $bytecodeName: $descriptor"
+  def nonLinkable: Boolean   = !isBytecodePublic || isNestedObjectField
+  def fieldString: String    = {
+    val prefix = if (hasSyntheticName) "synthetic " else ""
+    s"$prefix${staticPrefix}field $decodedName in ${owner.classString}"
+  }
+  override def toString = s"field $bytecodeName: $descriptor"
 }
 
 private[mima] object MethodInfo {
@@ -121,6 +139,10 @@ private[mima] final class MethodInfo(owner: ClassInfo, bytecodeName: String, fla
     isScopedPrivateMixinForwarder || isStaticForwarder ||
     (hasSyntheticName && !(isExtensionMethod || isDefaultGetter || isTraitInit))
   }
+
+  /** A bridge is left out: a client links to the method it overrides or to the one it forwards
+   *  to, and both are checked. */
+  def nonLinkable: Boolean     = !isBytecodePublic || isBytecodeBridge || isClassInitializer || isStaticForwarder
   def isScopedPrivate: Boolean = _scopedPrivate
 
   def isPrivate: Boolean = _private

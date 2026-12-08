@@ -1,0 +1,1 @@
+synthetic static method $anonfun$addAll$1(Int)Int in object foo.L does not have a correspondent in new version
