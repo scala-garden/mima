@@ -52,9 +52,14 @@ sealed abstract class MemberInfo(val owner: ClassInfo, val bytecodeName: String,
 private[mima] final class FieldInfo(owner: ClassInfo, bytecodeName: String, flags: Int, descriptor: String)
     extends MemberInfo(owner, bytecodeName, flags, descriptor) {
   /** The static field dotty emits per nested object, dropped in 3.10 by scala/scala3#26937.
-   *  Nothing reads it: a nested object is reached as `Foo$Bar$.MODULE$`. */
-  private[mima] def isNestedObjectField: Boolean = // descriptors are dotted, not slashed
-    isBytecodeStatic && owner.isModuleClass && descriptor == s"L${owner.fullName}$bytecodeName$$;"
+   *  Nothing reads it: a nested object is reached as `Foo$Bar$.MODULE$`. When the object is
+   *  private and its companion class uses it, the field has the expanded name `p$Foo$$$Bar`. */
+  private[mima] def isNestedObjectField: Boolean = isBytecodeStatic && owner.isModuleClass && {
+    val expandedPrefix = owner.fullName.replace('.', '$') + "$$"
+    val objectName =
+      if (bytecodeName.startsWith(expandedPrefix)) bytecodeName.substring(expandedPrefix.length) else bytecodeName
+    descriptor == s"L${owner.fullName}$objectName$$;" // descriptors are dotted, not slashed
+  }
   def nonAccessible: Boolean = !isBytecodePublic || isBytecodeSynthetic || hasSyntheticName || isNestedObjectField
   def nonLinkable: Boolean   = !isBytecodePublic || isNestedObjectField
   def fieldString: String    = {
