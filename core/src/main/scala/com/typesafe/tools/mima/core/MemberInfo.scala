@@ -56,7 +56,7 @@ private[mima] final class FieldInfo(owner: ClassInfo, bytecodeName: String, flag
    *  private and its companion class uses it, the field has the expanded name `p$Foo$$$Bar`. */
   private[mima] def isNestedObjectField: Boolean = isBytecodeStatic && owner.isModuleClass && {
     val expandedPrefix = owner.fullName.replace('.', '$') + "$$"
-    val objectName =
+    val objectName     =
       if (bytecodeName.startsWith(expandedPrefix)) bytecodeName.substring(expandedPrefix.length) else bytecodeName
     descriptor == s"L${owner.fullName}$objectName$$;" // descriptors are dotted, not slashed
   }
