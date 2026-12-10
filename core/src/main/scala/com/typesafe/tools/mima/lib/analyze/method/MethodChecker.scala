@@ -68,8 +68,9 @@ private[analyze] object MethodChecker {
     else if (!oldmeth.isBytecodeStatic && newmeth.isBytecodeStatic)
       Some(VirtualStaticMemberProblem(oldmeth))
     // last, so that dropping it for a forward check cannot hide another problem about the method;
-    // the ref is oldmeth, the only one a filter on Problem.isExternallyAccessible keeps
-    else if (newmeth.isHiddenByScala)
+    // the ref is oldmeth, the only one a filter on Problem.isExternallyAccessible keeps.
+    // A method checked on request stays checked, whatever Scala says of newmeth.
+    else if (newmeth.isHiddenByScala && !oldmeth.isOptedIn)
       Some(MethodNoLongerCheckedProblem(oldmeth, newmeth))
     else
       None

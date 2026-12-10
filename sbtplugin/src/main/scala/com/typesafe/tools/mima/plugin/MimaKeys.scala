@@ -20,6 +20,7 @@ class MimaKeys {
   final val mimaFailOnNoPrevious        = settingKey[Boolean]("if true, fail the build if no previous artifacts are set.")
   final val mimaReportSignatureProblems = settingKey[Boolean]("if true, report `IncompatibleSignatureProblem`s.")
   final val mimaReportInlineAccessors   = settingKey[Boolean]("if true, also check Scala 3 inline accessors, which clients of an `inline def` call.")
+  final val mimaReportExpandedNames     = settingKey[Boolean]("if true, also check private methods compiled under their expanded name, which Scala 2 code inlined from the library calls.")
   @transient
   final val mimaBinaryApi               = taskKey[Seq[BinaryApiEntry]]("Definitions to keep checking though the source no longer makes them part of the API.")
 

@@ -12,7 +12,8 @@ case class Main(
     newBinOpt: Option[File] = None,
     formatter: ProblemFormatter = ProblemFormatter(),
     showSuggestions: Boolean = false,
-    reportInlineAccessors: Boolean = false
+    reportInlineAccessors: Boolean = false,
+    reportExpandedNames: Boolean = false
 ) {
 
   def run(): Int = {
@@ -27,7 +28,13 @@ case class Main(
     if (!newBin.exists())
       throw new IllegalArgumentException(s"newfile does not exist: $newBin")
     val found =
-      new MiMaLib(classpath).collectProblems(oldBin, newBin, Nil, forwards = false, reportInlineAccessors)
+      new MiMaLib(classpath).collectProblems(
+        oldBin,
+        newBin,
+        Nil,
+        forwards = false,
+        reportInlineAccessors,
+        reportExpandedNames)
     val problems = found.filter(formatter.shows)
     problems.flatMap(formatter.formatProblem).foreach(println)
     if (showSuggestions)
@@ -79,6 +86,10 @@ object Main {
       |  --include-inline-accessors:
       |    Also check Scala 3 inline accessors, which clients call once they inline an
       |    `inline def` that uses a private member
+      |
+      |  --include-expanded-names:
+      |    Also check private methods compiled under their expanded name, `p$$C$$$$m`,
+      |    which Scala 2 code inlined from the library with -opt-inline-from calls
       |
       |  -j, --bytecode-names:
       |    Show bytecode names of fields and methods, rather than human-readable names
@@ -139,6 +150,9 @@ object Main {
 
       case "--include-inline-accessors" :: rest =>
         parseArgs(rest, current.copy(reportInlineAccessors = true))
+
+      case "--include-expanded-names" :: rest =>
+        parseArgs(rest, current.copy(reportExpandedNames = true))
 
       case ("-g" | "--include-generics") :: rest =>
         parseArgs(

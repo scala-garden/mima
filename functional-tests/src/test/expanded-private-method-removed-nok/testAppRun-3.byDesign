@@ -1,0 +1,1 @@
+Scala 3 has no optimizer to inline finalizeHash into the app, so only a Scala 2 client links to foo$H$$avalanche.

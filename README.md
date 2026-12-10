@@ -33,7 +33,8 @@ and MiMa does not report them:
   these.
 - MiMa ignores methods with a `$` in their name, except extension methods, default
   argument getters and `$init$`. Scala code cannot see them. Code inlined from your
-  library can call some of them, though; see [Inline accessors](#inline-accessors).
+  library can call some of them, though; see [Inline accessors](#inline-accessors) and
+  [Expanded private names](#expanded-private-names).
 - Generic signatures, which javac uses, are only compared on request. See
   [IncompatibleSignatureProblem](#incompatiblesignatureproblem).
 
@@ -139,6 +140,10 @@ Options:
     Also check Scala 3 inline accessors, which clients call once they inline an
     `inline def` that uses a private member
 
+  --include-expanded-names:
+    Also check private methods compiled under their expanded name, `p$C$$m`,
+    which Scala 2 code inlined from the library with -opt-inline-from calls
+
   -j, --bytecode-names:
     Show bytecode names of fields and methods, rather than human-readable names
 
@@ -243,6 +248,47 @@ links to it by descriptor, and no source compiles against it.
 
 [`@publicInBinary`](https://docs.scala-lang.org/sips/binary-api.html) on the private member
 does the same job at the definition site, under a name the source controls.
+
+### Expanded private names
+
+When code outside a class calls one of its private methods, such as its companion or a
+nested class, scalac makes the method public under an *expanded name*, `p$C$$m` for `m` in
+`p.C`. A Scala 2 client built with `-opt-inline-from` calls these too, from the code it inlined:
+every scala-reflect 2.13 calls `MurmurHash3.scala$util$hashing$MurmurHash3$$avalanche` from an
+inlined `finalizeHash`. A refactoring that drops or renames such a method breaks those clients
+with a `NoSuchMethodError`. Check these methods with
+
+```scala
+ThisBuild / mimaReportExpandedNames := true
+```
+
+or `--include-expanded-names` on the command line. That covers the specialized variants of
+such a method (`p$C$$m$mIc$sp`) and scalac 3's form for a member of an object (`p$C$$$m`).
+Scala 2 clients that inline also call lambda bodies, fields, anonymous classes and
+`private[p]` definitions, but those change far more often, so this check leaves them out.
+It is meant for a library that promises to stay linkable from such clients, such as a
+standard library.
+
+MiMa doesn't read method bodies, so it can't tell whether inlined code can reach such a method.
+It reports every one, including those that no client can call in practice:
+
+- a method the library's own build already inlined into every caller, so no call to it is left;
+- a method called only from methods the inliner can't resolve statically, such as non-final
+  methods of non-final classes;
+- a method called only from other private methods, such as a recursive helper.
+
+Filter those once you have checked them. Showing that nothing calls a method in the previous
+version isn't proof, since a client may have inlined the body of an older release. For example,
+for `scala.util.Sorting`'s private helpers, which only its other private methods call:
+
+```scala
+ProblemFilters.exclude[DirectMissingMethodProblem]("scala.util.Sorting.scala$util$Sorting$$mergeSort"),
+ProblemFilters.exclude[DirectMissingMethodProblem]("scala.util.Sorting.scala$util$Sorting$$mergeSorted"),
+ProblemFilters.exclude[DirectMissingMethodProblem]("scala.util.Sorting.scala$util$Sorting$$insertionSort"),
+```
+
+A change to such a method's generic signature alone is never reported: inlined code links to
+it by descriptor, and no source compiles against it.
 
 ### Qualified private definitions
 

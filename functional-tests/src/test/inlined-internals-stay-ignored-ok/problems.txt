@@ -1,0 +1,1 @@
+# lambda bodies, expanded fields, anonymous classes and Scala-private definitions stay ignored

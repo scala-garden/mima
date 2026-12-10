@@ -26,6 +26,7 @@ object MimaPlugin extends AutoPlugin {
     mimaFailOnNoPrevious := true,
     mimaReportSignatureProblems := false,
     mimaReportInlineAccessors := false,
+    mimaReportExpandedNames := false,
     mimaCheckDirection := "backward",
   )
 
@@ -95,6 +96,7 @@ object MimaPlugin extends AutoPlugin {
     val sv = scalaVersion.value
     val excludeAnnots = mimaExcludeAnnotations.value.toList
     val reportInlineAccessors = mimaReportInlineAccessors.value
+    val reportExpandedNames = mimaReportExpandedNames.value
     val failOnNoPrevious = mimaFailOnNoPrevious.value
     val projName = name.value
     val conv0 = fileConverter.value
@@ -121,7 +123,8 @@ object MimaPlugin extends AutoPlugin {
           log,
           excludeAnnots,
           binaryApi,
-          reportInlineAccessors
+          reportInlineAccessors,
+          reportExpandedNames
         )
         unused = unused.intersect(unusedHere.toSet)
         moduleId -> problems

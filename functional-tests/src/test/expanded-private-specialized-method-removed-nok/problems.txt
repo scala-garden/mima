@@ -1,0 +1,2 @@
+synthetic method foo$Sorting$$mergeSort(java.lang.Object,scala.math.Ordering)Unit in object foo.Sorting does not have a correspondent in new version
+synthetic method foo$Sorting$$mergeSort$mIc$sp(Array[Int],scala.math.Ordering)Unit in object foo.Sorting does not have a correspondent in new version

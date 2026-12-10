@@ -14,10 +14,10 @@ final class MiMaLib(cp: Seq[File], log: Logging = ConsoleLogging, binaryApi: Bin
 
   private val classpath = ClassPath.of(cp.flatMap(ClassPath.fromJarOrDir(_)) :+ ClassPath.base)
 
-  private def createPackage(dirOrJar: File, reportInlineAccessors: Boolean): PackageInfo = {
+  private def createPackage(dirOrJar: File, reportInlineAccessors: Boolean, reportExpandedNames: Boolean): PackageInfo = {
     ClassPath.fromJarOrDir(dirOrJar).fold(createEmptyPackage(dirOrJar)) { cp =>
       val defs = new Definitions(ClassPath.of(List(cp, classpath)))
-      val pkg = new DefinitionsTargetPackageInfo(defs.root, cp, binaryApi, reportInlineAccessors)
+      val pkg = new DefinitionsTargetPackageInfo(defs.root, cp, binaryApi, reportInlineAccessors, reportExpandedNames)
       for (pkgName <- cp.packages(ClassPath.RootPackage)) {
         pkg.packages(pkgName) = new ConcretePackageInfo(pkg, cp, pkgName, defs)
       }
@@ -48,16 +48,22 @@ final class MiMaLib(cp: Seq[File], log: Logging = ConsoleLogging, binaryApi: Bin
    *  compatibility. What mima will stop checking from the later version on is left out then:
    *  the earlier version has nothing to say about it. */
   def collectProblems(oldJarOrDir: File, newJarOrDir: File, excludeAnnots: List[String], forwards: Boolean): List[Problem] =
-    collectProblems(oldJarOrDir, newJarOrDir, excludeAnnots, forwards, reportInlineAccessors = false)
+    collectProblems(oldJarOrDir, newJarOrDir, excludeAnnots, forwards, reportInlineAccessors = false, reportExpandedNames = false)
 
   /** `reportInlineAccessors` checks Scala 3 inline accessors, `C$$inline$m` and `inline$m`, too.
    *  An `inline def` that uses a private member calls one, and so does every client it is inlined
    *  into, so removing or changing it breaks those clients. Off by default: a library that never
-   *  meant its `inline def`s for clients outside it would hear of every refactoring. */
+   *  meant its `inline def`s for clients outside it would hear of every refactoring.
+   *
+   *  `reportExpandedNames` checks the private methods scalac made public under their expanded
+   *  name, `p$C$$m`, too. A Scala 2 client built with `-opt-inline-from` calls them from the code
+   *  it inlined, as scala-reflect calls `MurmurHash3.scala$util$hashing$MurmurHash3$$avalanche`
+   *  from an inlined `finalizeHash`. Off by default: most libraries do not promise to stay
+   *  linkable from such clients, and these names come and go with private refactorings. */
   def collectProblems(oldJarOrDir: File, newJarOrDir: File, excludeAnnots: List[String], forwards: Boolean,
-      reportInlineAccessors: Boolean): List[Problem] = {
-    val oldPackage = createPackage(oldJarOrDir, reportInlineAccessors)
-    val newPackage = createPackage(newJarOrDir, reportInlineAccessors)
+      reportInlineAccessors: Boolean, reportExpandedNames: Boolean): List[Problem] = {
+    val oldPackage = createPackage(oldJarOrDir, reportInlineAccessors, reportExpandedNames)
+    val newPackage = createPackage(newJarOrDir, reportInlineAccessors, reportExpandedNames)
     log.debug(s"[old version in: ${oldPackage.definitions}]")
     log.debug(s"[new version in: ${newPackage.definitions}]")
     log.debug(s"classpath: ${classpath.asClassPathString}")
