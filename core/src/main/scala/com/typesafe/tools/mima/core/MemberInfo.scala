@@ -57,7 +57,11 @@ private[mima] final class MethodInfo(owner: ClassInfo, bytecodeName: String, fla
 
   def methodString: String      = s"$shortMethodString in ${owner.classString}"
   def shortMethodString: String = {
-    val prefix = if (hasSyntheticName) if (isExtensionMethod) "extension " else "synthetic " else ""
+    val prefix =
+      if (!hasSyntheticName) ""
+      else if (isExtensionMethod) "extension "
+      else if (isInlineAccessor) "inline accessor "
+      else "synthetic "
 
     val deprecated = if (_isDeprecated) "deprecated " else ""
 
@@ -119,8 +123,20 @@ private[mima] final class MethodInfo(owner: ClassInfo, bytecodeName: String, fla
   def nonAccessible: Boolean = {
     !isBytecodePublic || isHiddenByScala || isBytecodeSynthetic || isClassInitializer ||
     isScopedPrivateMixinForwarder || isStaticForwarder ||
-    (hasSyntheticName && !(isExtensionMethod || isDefaultGetter || isTraitInit))
+    (hasSyntheticName && !(isExtensionMethod || isDefaultGetter || isTraitInit || isInlineAccessor))
   }
+
+  /** A Scala 3 inline accessor: the public method the compiler emits so that an `inline def`
+   *  reaches a private member once it is inlined into a client. scalac 3.3 to 3.10 name it
+   *  `inline$m` in an object and `p$C$$inline$m` in a class or trait, `inline$m_=` for a setter,
+   *  and add `$extension` in a value class. Every client of the `inline def` calls it, as it
+   *  calls an `@publicInBinary` member. The static twin a trait gets is left out: only a class
+   *  implementing the trait calls it, not inlined code. */
+  def isInlineAccessor: Boolean = {
+    val name = decodedName
+    (name.startsWith("inline$") || name.contains("$$inline$")) && !(isBytecodeStatic && owner.isTraitOrInterface)
+  }
+
   def isScopedPrivate: Boolean = _scopedPrivate
 
   def isPrivate: Boolean = _private
