@@ -25,12 +25,19 @@ object SbtMima {
   /** Runs MiMa and returns two lists of potential binary incompatibilities, the first for backward
       compatibility checking and the second for forward checking, along with the unused `binaryApi` entries */
   def runMima(prev: File, curr: File, cp: Seq[Attributed[File]], dir: String, scalaVersion: String, logger: Logger,
-      excludeAnnots: List[String], binaryApi: Seq[BinaryApiEntry]): ((List[Problem], List[Problem]), Seq[BinaryApiEntry]) = {
+      excludeAnnots: List[String], binaryApi: Seq[BinaryApiEntry]): ((List[Problem], List[Problem]), Seq[BinaryApiEntry]) =
+    runMima(prev, curr, cp, dir, scalaVersion, logger, excludeAnnots, binaryApi, reportInlineAccessors = false, reportExpandedNames = false)
+
+  /** As above; `reportInlineAccessors` and `reportExpandedNames` also check what inlined code calls,
+   *  see `mimaReportInlineAccessors` and `mimaReportExpandedNames`. */
+  def runMima(prev: File, curr: File, cp: Seq[Attributed[File]], dir: String, scalaVersion: String, logger: Logger,
+      excludeAnnots: List[String], binaryApi: Seq[BinaryApiEntry], reportInlineAccessors: Boolean,
+      reportExpandedNames: Boolean): ((List[Problem], List[Problem]), Seq[BinaryApiEntry]) = {
     sanityCheckScalaVersion(scalaVersion)
     val spec = new BinaryApiSpec(binaryApi)
     val mimaLib = new MiMaLib(Attributed.data(cp), new SbtLogger(logger), spec)
-    def checkBC = mimaLib.collectProblems(prev, curr, excludeAnnots)
-    def checkFC = mimaLib.collectProblems(curr, prev, excludeAnnots, forwards = true)
+    def checkBC = mimaLib.collectProblems(prev, curr, excludeAnnots, forwards = false, reportInlineAccessors, reportExpandedNames)
+    def checkFC = mimaLib.collectProblems(curr, prev, excludeAnnots, forwards = true, reportInlineAccessors, reportExpandedNames)
     val problems = dir match {
       case "backward" | "backwards" => (checkBC, Nil)
       case "forward" | "forwards"   => (Nil, checkFC)

@@ -1,5 +1,7 @@
 package com.typesafe.tools.mima.core
 
+import scala.reflect.NameTransformer
+
 object MemberInfo {
   val ConstructorName      = "<init>"
   val ClassInitializerName = "<clinit>"
@@ -57,7 +59,11 @@ private[mima] final class MethodInfo(owner: ClassInfo, bytecodeName: String, fla
 
   def methodString: String      = s"$shortMethodString in ${owner.classString}"
   def shortMethodString: String = {
-    val prefix = if (hasSyntheticName) if (isExtensionMethod) "extension " else "synthetic " else ""
+    val prefix =
+      if (!hasSyntheticName) ""
+      else if (isExtensionMethod) "extension "
+      else if (isInlineAccessor) "inline accessor "
+      else "synthetic "
 
     val deprecated = if (_isDeprecated) "deprecated " else ""
 
@@ -121,7 +127,65 @@ private[mima] final class MethodInfo(owner: ClassInfo, bytecodeName: String, fla
     isScopedPrivateMixinForwarder || isStaticForwarder ||
     (hasSyntheticName && !(isExtensionMethod || isDefaultGetter || isTraitInit))
   }
-  def isScopedPrivate: Boolean = _scopedPrivate
+
+  /** A Scala 3 inline accessor: the public method the compiler emits so that an `inline def`
+   *  reaches a private member once it is inlined into a client. scalac 3.3 to 3.10 name it
+   *  `inline$m` in an object and `p$C$$inline$m` in a class or trait, `inline$m_=` for a setter,
+   *  and add `$extension` in a value class. Every client of the `inline def` calls it, as it
+   *  calls an `@publicInBinary` member. The static twin a trait gets is left out: only a class
+   *  implementing the trait calls it, not inlined code. */
+  def isInlineAccessor: Boolean = {
+    val name = decodedName
+    (name.startsWith("inline$") || name.contains("$$inline$")) && !(isBytecodeStatic && owner.isTraitOrInterface)
+  }
+
+  /** Where the name's expanded prefix, `p$C` in `p$C$$m`, ends, or -1 if it has none: the prefix
+   *  must name the class, its object, an outer class or a parent. */
+  private lazy val expandedPrefixEnd: Int = {
+    def from(start: Int): Int = bytecodeName.indexOf("$$", start) match {
+      case -1                                                                     => -1
+      case i if i > 0 && owner.expandedNamePrefixes(bytecodeName.substring(0, i)) => i
+      case i                                                                      => from(i + 1)
+    }
+    if (bytecodeName.contains("$$")) from(0) else -1
+  }
+
+  /** The prefix of an expanded name is a class's name, so it is kept as it is, not decoded:
+   *  `scala$util$hashing` is no operator. So is a member that starts with a `$`, which scalac 2
+   *  writes for a private operator and scalac 3 for the member of an object. */
+  override def decodedName: String =
+    if (expandedPrefixEnd < 0) super.decodedName
+    else {
+      val (prefix, member) = bytecodeName.splitAt(expandedPrefixEnd + 2)
+      prefix + (if (member.startsWith("$")) member else NameTransformer.decode(member))
+    }
+
+  /** A private member scalac made public under its expanded name, `p$C$$m`, for code outside
+   *  the class to call it: the companion, a nested class, and, in Scala 2, a client that inlined
+   *  a method of the library with `-opt-inline-from`. scalac 3 writes `p$C$$$m` for a member of
+   *  an object. A specialized variant (`p$C$$m$mIc$sp`), a default getter or an extension method
+   *  of the member keeps the prefix. A lambda body, an outer accessor or a nested class's name
+   *  never has a class's prefix. Left out: an inline accessor, see `isInlineAccessor`; the
+   *  helpers scalac 3 emits for the arguments of a super constructor call (`p$C$$D$superArg$1`),
+   *  which no Scala 2 code calls; and the static twin a trait gets, which only a class
+   *  implementing the trait calls. */
+  def isExpandedPrivateName: Boolean = expandedPrefixEnd > 0 && {
+    val member = bytecodeName.substring(expandedPrefixEnd + 2).stripPrefix("$")
+    member.nonEmpty && !member.startsWith("inline$") && !member.contains("$superArg$") &&
+    !(isBytecodeStatic && owner.isTraitOrInterface)
+  }
+
+  /** Not part of the API by default, but checked all the same on request, whatever Scala says
+   *  of its visibility: scalac 2 pickles an expanded private name as private. */
+  private[mima] def isOptedIn: Boolean =
+    isBytecodePublic && !isBytecodeSynthetic && !isStaticForwarder && {
+      val root = owner.owner.root
+      (root.reportInlineAccessors && isInlineAccessor) || (root.reportExpandedNames && isExpandedPrivateName)
+    }
+
+  /** Whether mima leaves the method alone. */
+  private[mima] def isSkipped: Boolean = nonAccessible && !isOptedIn
+  def isScopedPrivate: Boolean         = _scopedPrivate
 
   def isPrivate: Boolean = _private
 

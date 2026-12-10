@@ -1,0 +1,1 @@
+inline methods are Scala 3 only

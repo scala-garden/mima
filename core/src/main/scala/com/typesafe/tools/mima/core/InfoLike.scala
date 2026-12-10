@@ -9,7 +9,7 @@ private[core] abstract class InfoLike {
   protected def flags: Int
 
   /** The name as found in the original Scala source. */
-  final def decodedName: String = NameTransformer.decode(bytecodeName)
+  def decodedName: String = NameTransformer.decode(bytecodeName)
 
   // what the bytecode says; the pickle can disagree, see ClassInfo.isScopedPrivate
   final def isBytecodePublic: Boolean    = ClassfileParser.isPublic(flags)

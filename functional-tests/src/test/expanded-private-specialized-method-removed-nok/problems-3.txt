@@ -1,0 +1,1 @@
+# Scala 3 neither specializes nor expands mergeSort, which only Sorting calls

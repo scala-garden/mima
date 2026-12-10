@@ -32,7 +32,9 @@ and MiMa does not report them:
 - A class gets a public copy of each `private[foo]` method of its traits. MiMa ignores
   these.
 - MiMa ignores methods with a `$` in their name, except extension methods, default
-  argument getters and `$init$`. Scala code cannot see them.
+  argument getters and `$init$`. Scala code cannot see them. Code inlined from your
+  library can call some of them, though; see [Inline accessors](#inline-accessors) and
+  [Expanded private names](#expanded-private-names).
 - Generic signatures, which javac uses, are only compared on request. See
   [IncompatibleSignatureProblem](#incompatiblesignatureproblem).
 
@@ -134,6 +136,14 @@ Options:
     Include generic signature problems, which may not directly cause bincompat
     problems and are hidden by default. Has no effect if using --forward-only.
 
+  --include-inline-accessors:
+    Also check Scala 3 inline accessors, which clients call once they inline an
+    `inline def` that uses a private member
+
+  --include-expanded-names:
+    Also check private methods compiled under their expanded name, `p$C$$m`,
+    which Scala 2 code inlined from the library with -opt-inline-from calls
+
   -j, --bytecode-names:
     Show bytecode names of fields and methods, rather than human-readable names
 
@@ -211,6 +221,74 @@ The check is off by default because the mapping is imperfect:
   value classes are written, see [#423](https://github.com/scala-garden/mima/issues/423).
 
 For Scala 3, [TASTy-MiMa](#see-also-tasty-mima) compares the Scala types themselves.
+
+### Inline accessors
+
+An `inline def` that uses a private member cannot call it from a client, so the Scala 3
+compiler emits a public accessor for it, named `inline$member` in an object and
+`p$C$$inline$member` in a class or trait. Every client the method is inlined into calls the
+accessor, so a refactoring that removes it, or changes its type, breaks those clients with a
+`NoSuchMethodError`. MiMa ignores the accessor by default, for its `$`. Check it with
+
+```scala
+ThisBuild / mimaReportInlineAccessors := true
+```
+
+or `--include-inline-accessors` on the command line. A problem names it as an inline accessor,
+and a filter matches it by name:
+
+```scala
+ProblemFilters.exclude[DirectMissingMethodProblem]("foo.C.foo$C$$inline$priv")
+```
+
+MiMa can't tell which `inline def` uses an accessor, so it reports one that only a
+`private[p]` inline method uses, though only code in `p` can inline that method. Filter such
+an accessor. A change to an accessor's generic signature alone is never reported: inlined code
+links to it by descriptor, and no source compiles against it.
+
+[`@publicInBinary`](https://docs.scala-lang.org/sips/binary-api.html) on the private member
+does the same job at the definition site, under a name the source controls.
+
+### Expanded private names
+
+When code outside a class calls one of its private methods, such as its companion or a
+nested class, scalac makes the method public under an *expanded name*, `p$C$$m` for `m` in
+`p.C`. A Scala 2 client built with `-opt-inline-from` calls these too, from the code it inlined:
+every scala-reflect 2.13 calls `MurmurHash3.scala$util$hashing$MurmurHash3$$avalanche` from an
+inlined `finalizeHash`. A refactoring that drops or renames such a method breaks those clients
+with a `NoSuchMethodError`. Check these methods with
+
+```scala
+ThisBuild / mimaReportExpandedNames := true
+```
+
+or `--include-expanded-names` on the command line. That covers the specialized variants of
+such a method (`p$C$$m$mIc$sp`) and scalac 3's form for a member of an object (`p$C$$$m`).
+Scala 2 clients that inline also call lambda bodies, fields, anonymous classes and
+`private[p]` definitions, but those change far more often, so this check leaves them out.
+It is meant for a library that promises to stay linkable from such clients, such as a
+standard library.
+
+MiMa doesn't read method bodies, so it can't tell whether inlined code can reach such a method.
+It reports every one, including those that no client can call in practice:
+
+- a method the library's own build already inlined into every caller, so no call to it is left;
+- a method called only from methods the inliner can't resolve statically, such as non-final
+  methods of non-final classes;
+- a method called only from other private methods, such as a recursive helper.
+
+Filter those once you have checked them. Showing that nothing calls a method in the previous
+version isn't proof, since a client may have inlined the body of an older release. For example,
+for `scala.util.Sorting`'s private helpers, which only its other private methods call:
+
+```scala
+ProblemFilters.exclude[DirectMissingMethodProblem]("scala.util.Sorting.scala$util$Sorting$$mergeSort"),
+ProblemFilters.exclude[DirectMissingMethodProblem]("scala.util.Sorting.scala$util$Sorting$$mergeSorted"),
+ProblemFilters.exclude[DirectMissingMethodProblem]("scala.util.Sorting.scala$util$Sorting$$insertionSort"),
+```
+
+A change to such a method's generic signature alone is never reported: inlined code links to
+it by descriptor, and no source compiles against it.
 
 ### Qualified private definitions
 

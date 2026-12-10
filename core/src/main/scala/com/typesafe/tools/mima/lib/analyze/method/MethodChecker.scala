@@ -25,7 +25,7 @@ private[analyze] object MethodChecker {
   }
 
   private def checkExisting1(oldmeth: MethodInfo, newclazz: ClassInfo, excludeAnnots: List[AnnotInfo]): Option[Problem] = {
-    if (oldmeth.nonAccessible || excludeAnnots.exists(oldmeth.annotations.contains))
+    if (oldmeth.isSkipped || excludeAnnots.exists(oldmeth.annotations.contains))
       None
     else if (newclazz.isClass) {
       if (oldmeth.isBytecodeDeferred)
@@ -48,12 +48,15 @@ private[analyze] object MethodChecker {
     }
   }
 
+  // A method checked only on request (see MethodInfo.isOptedIn) is called from inlined code
+  // alone, which links by descriptor: no source compiles against its generic signature.
   private def hasMatchingDescriptorAndSignature(oldmeth: MethodInfo, newmeth: MethodInfo): Boolean =
     oldmeth.descriptor == newmeth.descriptor &&
-      oldmeth.signature.matches(newmeth.signature, newmeth.bytecodeName == MemberInfo.ConstructorName)
+      (oldmeth.nonAccessible ||
+        oldmeth.signature.matches(newmeth.signature, newmeth.bytecodeName == MemberInfo.ConstructorName))
 
   private def checkExisting1v1(oldmeth: MethodInfo, newmeth: MethodInfo) = {
-    // oldmeth is known accessible, per the nonAccessible guard in checkExisting1
+    // oldmeth is known to be checked, per the isSkipped guard in checkExisting1
     if (newmeth.isBytecodeLessVisibleThan(oldmeth))
       Some(InaccessibleMethodProblem(newmeth))
     else if (!oldmeth.isBytecodeFinal && newmeth.isBytecodeFinal && !oldmeth.owner.isBytecodeFinal)
@@ -65,8 +68,9 @@ private[analyze] object MethodChecker {
     else if (!oldmeth.isBytecodeStatic && newmeth.isBytecodeStatic)
       Some(VirtualStaticMemberProblem(oldmeth))
     // last, so that dropping it for a forward check cannot hide another problem about the method;
-    // the ref is oldmeth, the only one a filter on Problem.isExternallyAccessible keeps
-    else if (newmeth.isHiddenByScala)
+    // the ref is oldmeth, the only one a filter on Problem.isExternallyAccessible keeps.
+    // A method checked on request stays checked, whatever Scala says of newmeth.
+    else if (newmeth.isHiddenByScala && !oldmeth.isOptedIn)
       Some(MethodNoLongerCheckedProblem(oldmeth, newmeth))
     else
       None

@@ -1,0 +1,3 @@
+On Scala 2 the app does break: it inlined the library's methods, and links to the lambda body, the field,
+the anonymous class's constructor and the Scala-private methods v2 dropped. Neither opt-in covers those:
+reportInlineAccessors is about Scala 3 inline accessors, reportExpandedNames about expanded private methods.

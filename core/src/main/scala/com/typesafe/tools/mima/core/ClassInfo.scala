@@ -147,6 +147,12 @@ private[mima] sealed abstract class ClassInfo(val owner: PackageInfo) extends In
 
   def outerChain: Iterator[ClassInfo] = Iterator.iterate(this)(_.outer).takeWhile(_ != NoClass)
 
+  /** The prefixes of the expanded names scalac gives the private members a method of this class
+   *  can be: `p$C` for a member of `p.C`, its object `p.C$`, an outer class, or a parent. */
+  private[mima] lazy val expandedNamePrefixes: Set[String] =
+    (outerChain ++ Iterator(companionClass, moduleClass) ++ superClassChain.iterator ++ allInterfaces.iterator)
+      .filter(_ != NoClass).map(_.fullName.replace('.', '$').stripSuffix("$")).toSet
+
   /** Nothing outside this library can extend it. */
   private[mima] def isClosed: Boolean = isBytecodeFinal || isSealed || !isExternallyAccessible
 

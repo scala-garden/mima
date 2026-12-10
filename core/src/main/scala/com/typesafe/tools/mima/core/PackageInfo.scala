@@ -47,7 +47,8 @@ final private[core] class DefinitionsPackageInfo(defs: Definitions)
     extends ConcretePackageInfo(NoPackageInfo, defs.classPath, ClassPath.RootPackage, defs)
 
 final private[mima] class DefinitionsTargetPackageInfo(root: PackageInfo, cp: ClassPath,
-    override val binaryApi: BinaryApiSpec = BinaryApiSpec.empty)
+    override val binaryApi: BinaryApiSpec = BinaryApiSpec.empty, override val reportInlineAccessors: Boolean = false,
+    override val reportExpandedNames: Boolean = false)
     extends SyntheticPackageInfo(root, "<root>") {
   // `root` covers the full classpath. Only classes from the compared artifact belong to the target.
   override lazy val classes = cp.classes(ClassPath.RootPackage).map { f =>
@@ -61,6 +62,12 @@ sealed abstract class PackageInfo {
   def name: String
   def owner: PackageInfo
   def binaryApi: BinaryApiSpec = BinaryApiSpec.empty
+
+  /** Check Scala 3 inline accessors too. Set on the root of a compared artifact. */
+  def reportInlineAccessors: Boolean = false
+
+  /** Check expanded private names too. Set on the root of a compared artifact. */
+  def reportExpandedNames: Boolean = false
   def definitions: Definitions
   def packages: mutable.Map[String, PackageInfo]
   def classes: Map[String, ClassInfo]
