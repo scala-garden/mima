@@ -32,7 +32,8 @@ and MiMa does not report them:
 - A class gets a public copy of each `private[foo]` method of its traits. MiMa ignores
   these.
 - MiMa ignores methods with a `$` in their name, except extension methods, default
-  argument getters and `$init$`. Scala code cannot see them.
+  argument getters and `$init$`. Scala code cannot see them. Code inlined from your
+  library can call some of them, though; see [Inline accessors](#inline-accessors).
 - Generic signatures, which javac uses, are only compared on request. See
   [IncompatibleSignatureProblem](#incompatiblesignatureproblem).
 
@@ -134,6 +135,10 @@ Options:
     Include generic signature problems, which may not directly cause bincompat
     problems and are hidden by default. Has no effect if using --forward-only.
 
+  --include-inline-accessors:
+    Also check Scala 3 inline accessors, which clients call once they inline an
+    `inline def` that uses a private member
+
   -j, --bytecode-names:
     Show bytecode names of fields and methods, rather than human-readable names
 
@@ -211,6 +216,33 @@ The check is off by default because the mapping is imperfect:
   value classes are written, see [#423](https://github.com/scala-garden/mima/issues/423).
 
 For Scala 3, [TASTy-MiMa](#see-also-tasty-mima) compares the Scala types themselves.
+
+### Inline accessors
+
+An `inline def` that uses a private member cannot call it from a client, so the Scala 3
+compiler emits a public accessor for it, named `inline$member` in an object and
+`p$C$$inline$member` in a class or trait. Every client the method is inlined into calls the
+accessor, so a refactoring that removes it, or changes its type, breaks those clients with a
+`NoSuchMethodError`. MiMa ignores the accessor by default, for its `$`. Check it with
+
+```scala
+ThisBuild / mimaReportInlineAccessors := true
+```
+
+or `--include-inline-accessors` on the command line. A problem names it as an inline accessor,
+and a filter matches it by name:
+
+```scala
+ProblemFilters.exclude[DirectMissingMethodProblem]("foo.C.foo$C$$inline$priv")
+```
+
+MiMa can't tell which `inline def` uses an accessor, so it reports one that only a
+`private[p]` inline method uses, though only code in `p` can inline that method. Filter such
+an accessor. A change to an accessor's generic signature alone is never reported: inlined code
+links to it by descriptor, and no source compiles against it.
+
+[`@publicInBinary`](https://docs.scala-lang.org/sips/binary-api.html) on the private member
+does the same job at the definition site, under a name the source controls.
 
 ### Qualified private definitions
 

@@ -1,0 +1,2 @@
+The app does break: it inlined C.f and O.finalizeHash, and calls the inline accessors v2 no longer has.
+mima reports those only with reportInlineAccessors, see inline-accessor-removed-nok.

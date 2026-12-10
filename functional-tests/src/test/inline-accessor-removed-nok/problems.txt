@@ -1,0 +1,5 @@
+inline accessor method foo$C$$inline$count()Int in class foo.C does not have a correspondent in new version
+inline accessor method foo$C$$inline$count_=(Int)Unit in class foo.C does not have a correspondent in new version
+inline accessor method foo$C$$inline$priv()Int in class foo.C does not have a correspondent in new version
+inline accessor method inline$avalanche(Int)Int in object foo.O does not have a correspondent in new version
+inline accessor method foo$T$$inline$tp()Int in trait foo.T does not have a correspondent in new version

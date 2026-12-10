@@ -23,6 +23,7 @@ object CollectProblemsTest {
       binaryApi = binaryApi,
       problemFilters =
         if (testCase.versionedFile("filterInaccessible").exists) List(filterInaccessible) else Nil,
+      reportInlineAccessors = testCase.versionedFile("reportInlineAccessors").exists,
     )
   } yield ()
 
@@ -32,9 +33,11 @@ object CollectProblemsTest {
       excludeAnnots: List[String] = Nil,
       direction: Direction = Backwards,
       binaryApi: Seq[BinaryApiEntry] = Nil,
+      reportInlineAccessors: Boolean = false,
   ): Try[Unit] = {
     val mima = new MiMaLib(cp, ConsoleLogging, new BinaryApiSpec(binaryApi))
-    val problems = mima.collectProblems(v1, v2, excludeAnnots, direction == Forwards).filter(problemFilters.foldAll)
+    val problems = mima.collectProblems(v1, v2, excludeAnnots, direction == Forwards, reportInlineAccessors)
+      .filter(problemFilters.foldAll)
     val affectedVersion = direction match {
       case Backwards => "new"
       case Forwards  => "other"

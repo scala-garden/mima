@@ -1,0 +1,1 @@
+# without reportInlineAccessors, mima leaves inline accessors alone
