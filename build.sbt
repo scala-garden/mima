@@ -71,7 +71,7 @@ val root = project.in(file(".")).settings(commonSettings).settings(
 
 aggregateProjects(core.jvm, core.native, cli.jvm, sbtplugin, functionalTests, integrationTests)
 
-val munit = Def.setting("org.scalameta" %%% "munit" % "1.3.6")
+val munit = Def.setting("org.scalameta" %%% "munit" % "1.3.7")
 
 val core = crossProject(JVMPlatform, NativePlatform).crossType(CrossType.Pure).settings(commonSettings).settings(
   name := "mima-core",
