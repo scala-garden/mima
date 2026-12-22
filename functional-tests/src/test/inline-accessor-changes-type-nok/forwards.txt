@@ -1,0 +1,3 @@
+# a client compiled against v2 calls the accessors v2 has, so the check runs forward too
+inline accessor method foo$C$$inline$priv()Long in class foo.C has a different result type in other version, where it is Int rather than Long
+inline accessor method inline$avalanche(Long)Long in object foo.O's type is different in other version, where it is (Int)Int instead of (Long)Long

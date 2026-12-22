@@ -1,0 +1,2 @@
+method run(Int)Int in private[..] class foo.Elem's type is different in new version, where it is (Long)Long instead of (Int)Int (foo.Elem escapes through foo.C.foo$C$$inline$elems)
+method run(Int)Int in private[..] class foo.Impl's type is different in new version, where it is (Long)Long instead of (Int)Int (foo.Impl escapes through foo.C.foo$C$$inline$impl)

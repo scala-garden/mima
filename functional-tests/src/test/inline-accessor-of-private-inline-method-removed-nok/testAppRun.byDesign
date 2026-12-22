@@ -1,0 +1,2 @@
+The app does not break: only the library inlines P1.twice and P2.twice, so no client calls their accessors.
+mima cannot tell without following inline methods through the TASTy, and in practice libraries have no such accessors.

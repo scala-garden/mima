@@ -1,0 +1,1 @@
+inline accessor method inline$secret()Int in object foo.M does not have a correspondent in new version

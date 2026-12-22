@@ -32,7 +32,9 @@ and MiMa does not report them:
 - A class gets a public copy of each `private[foo]` method of its traits. MiMa ignores
   these.
 - MiMa ignores methods with a `$` in their name, except extension methods, default
-  argument getters and `$init$`. Scala code cannot see them.
+  argument getters, `$init$` and Scala 3 inline accessors. Scala code cannot see them.
+  Code inlined from your library calls the inline accessors, though; see
+  [Inline accessors](#inline-accessors).
 - Generic signatures, which javac uses, are only compared on request. See
   [IncompatibleSignatureProblem](#incompatiblesignatureproblem).
 
@@ -211,6 +213,35 @@ The check is off by default because the mapping is imperfect:
   value classes are written, see [#423](https://github.com/scala-garden/mima/issues/423).
 
 For Scala 3, [TASTy-MiMa](#see-also-tasty-mima) compares the Scala types themselves.
+
+### Inline accessors
+
+An `inline def` that uses a private member cannot call it from a client, so the Scala 3
+compiler emits a public accessor for it, named `inline$member` in an object and
+`p$C$$inline$member` in a class or trait (also for a protected member, and in a nested class
+`p$C$In$$inline$member`). For a `private[p]` member of another class, it emits
+`inline$member$i1` in the class with the `inline def`, taking the other class's instance as a
+parameter. Every client the method is inlined into calls the
+accessor, so a refactoring that removes it, or changes its type, breaks those clients with a
+`NoSuchMethodError`. So MiMa checks the accessor, `$` and all. A problem names it as an
+inline accessor, and a filter matches it by name:
+
+```scala
+ProblemFilters.exclude[DirectMissingMethodProblem]("foo.C.foo$C$$inline$priv")
+```
+
+MiMa can't tell which `inline def` uses an accessor, so it also reports one that only a
+`private` or `private[p]` inline method uses, though no client inlines that method. Filter such
+an accessor. A change to an accessor's generic signature alone is never reported: inlined code
+links to it by descriptor, and no source compiles against it.
+
+Forward checks report an accessor that is new in the current version as missing in the
+previous one, as a client compiled against the current version calls it. The static copy of
+an accessor a trait gets is not checked: only a class implementing the trait calls it, not
+inlined code.
+
+[`@publicInBinary`](https://docs.scala-lang.org/sips/binary-api.html) on the private member
+does the same job at the definition site, under a name the source controls.
 
 ### Qualified private definitions
 

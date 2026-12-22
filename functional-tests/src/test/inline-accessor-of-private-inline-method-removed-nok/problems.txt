@@ -1,0 +1,2 @@
+inline accessor method foo$P1$$inline$p()Int in class foo.P1 does not have a correspondent in new version
+inline accessor method foo$P2$$inline$p()Int in class foo.P2 does not have a correspondent in new version

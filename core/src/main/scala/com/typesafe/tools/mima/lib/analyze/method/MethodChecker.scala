@@ -48,9 +48,12 @@ private[analyze] object MethodChecker {
     }
   }
 
+  // Only inlined code calls an inline accessor, which links by descriptor: no source compiles
+  // against its generic signature.
   private def hasMatchingDescriptorAndSignature(oldmeth: MethodInfo, newmeth: MethodInfo): Boolean =
     oldmeth.descriptor == newmeth.descriptor &&
-      oldmeth.signature.matches(newmeth.signature, newmeth.bytecodeName == MemberInfo.ConstructorName)
+      (oldmeth.isInlineAccessor ||
+        oldmeth.signature.matches(newmeth.signature, newmeth.bytecodeName == MemberInfo.ConstructorName))
 
   private def checkExisting1v1(oldmeth: MethodInfo, newmeth: MethodInfo) = {
     // oldmeth is known accessible, per the nonAccessible guard in checkExisting1
