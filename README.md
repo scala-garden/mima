@@ -230,8 +230,8 @@ inline accessor, and a filter matches it by name:
 ProblemFilters.exclude[DirectMissingMethodProblem]("foo.C.foo$C$$inline$priv")
 ```
 
-MiMa can't tell which `inline def` uses an accessor, so it reports one that only a
-`private[p]` inline method uses, though only code in `p` can inline that method. Filter such
+MiMa can't tell which `inline def` uses an accessor, so it also reports one that only a
+`private` or `private[p]` inline method uses, though no client inlines that method. Filter such
 an accessor. A change to an accessor's generic signature alone is never reported: inlined code
 links to it by descriptor, and no source compiles against it.
 

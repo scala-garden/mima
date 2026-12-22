@@ -1,0 +1,2 @@
+inline accessor method inline$secret()Int in object foo.B does not have a correspondent in new version
+inline accessor method foo$C$$inline$a()Int in class foo.C does not have a correspondent in new version
